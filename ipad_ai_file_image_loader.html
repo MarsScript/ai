@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iPad AI File & Image Loader</title>
+  <!-- Load Tailwind CSS for responsive styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen antialiased selection:bg-blue-500/30 selection:text-blue-200">
+
+  <!-- Main Container -->
+  <div class="max-w-3xl mx-auto px-4 py-6 sm:py-10 flex flex-col gap-5">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">
+          iPad AI File &amp; Image Loader
+        </h1>
+        <p class="text-sm text-slate-400 mt-0.5">
+          Host on GitHub Pages • Works in Chrome &amp; Safari on iPad
+        </p>
+      </div>
+      <span id="webgpuBadge" class="inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1 rounded-full text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300">
+        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+        Checking WebGPU...
+      </span>
+    </header>
+
+    <!-- Notification Banner (Replaces alert()) -->
+    <div id="toast" class="hidden rounded-xl border px-4 py-3 text-sm font-medium transition-all duration-200"></div>
+
+    <!-- Mode & Engine Settings Card -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl shadow-black/20 flex flex-col gap-4">
+      <div class="flex flex-col gap-1.5">
+        <label for="modeSelect" class="text-xs font-semibold uppercase tracking-wider text-slate-400">AI Engine Mode</label>
+        <select id="modeSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="local">Local in Browser (WebLLM — Free, Offline, Text &amp; Files)</option>
+          <option value="api">Cloud API (OpenRouter / Groq / GitHub Models — Text + Images)</option>
+        </select>
+      </div>
+
+      <!-- Local WebLLM Controls -->
+      <div id="localControls" class="flex flex-col gap-3 pt-1">
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <select id="localModel" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="Llama-3.2-1B-Instruct-q4f16_1-MLC">Llama 3.2 1B Instruct (~0.7 GB — Best for iPad RAM)</option>
+            <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen 2.5 1.5B Instruct (~1.0 GB — Smarter)</option>
+          </select>
+          <button id="loadLocalBtn" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-[0.99] text-white text-sm font-semibold transition cursor-pointer shadow-lg shadow-blue-900/30">
+            Load Local AI
+          </button>
+        </div>
+
+        <!-- Download Progress Bar -->
+        <div id="progressWrap" class="hidden flex flex-col gap-1.5">
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="progressBar" class="h-full bg-gradient-to-r from-blue-500 to-indigo-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <p id="statusText" class="text-xs text-amber-300 leading-relaxed"></p>
+        </div>
+        <p id="localHint" class="text-xs text-slate-400">
+          Nothing downloads automatically. Tap <span class="text-slate-200 font-medium">Load Local AI</span> once to cache the model in Chrome/Safari on your iPad.
+        </p>
+      </div>
+
+      <!-- Cloud API Controls -->
+      <div id="apiControls" class="hidden flex flex-col gap-3 pt-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="flex flex-col gap-1">
+            <label for="apiUrl" class="text-xs text-slate-400">API Endpoint</label>
+            <input id="apiUrl" type="text" value="https://openrouter.ai/api/v1/chat/completions" class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="apiModel" class="text-xs text-slate-400">Model ID</label>
+            <input id="apiModel" type="text" value="google/gemma-4-31b-it:free" class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="apiKey" class="text-xs text-slate-400">API Key (saved only in your browser's localStorage — never uploaded to GitHub)</label>
+          <input id="apiKey" type="password" placeholder="Paste OpenRouter, Groq, or GitHub Models key..." class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-preset="openrouter" class="presetBtn text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Preset: OpenRouter Free</button>
+          <button type="button" data-preset="groq" class="presetBtn text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Preset: Groq Fast</button>
+          <button type="button" data-preset="github" class="presetBtn text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Preset: GitHub Models</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- File & Image Drop Zone -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl shadow-black/20 flex flex-col gap-3">
+      <div id="dropZone" class="border-2 border-dashed border-blue-500/50 hover:border-blue-400 bg-blue-950/20 rounded-xl p-5 text-center cursor-pointer transition">
+        <div class="flex flex-col items-center gap-1.5">
+          <svg class="w-7 h-7 text-blue-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+          </svg>
+          <p class="text-sm font-medium text-slate-200">Tap to attach files or images</p>
+          <p class="text-xs text-slate-400">.txt, .html, .css, .js, .json, .md, .csv, .png, .jpg, .webp</p>
+        </div>
+        <input id="fileInput" type="file" multiple hidden accept=".txt,.html,.htm,.css,.js,.ts,.json,.md,.csv,image/*" />
+      </div>
+
+      <!-- Attached Files Preview Grid -->
+      <div id="attachedContainer" class="flex flex-wrap gap-2 empty:hidden"></div>
+
+      <!-- Prompt Input -->
+      <textarea id="promptInput" rows="3" placeholder="Ask something about your attached files or images..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"></textarea>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex gap-2">
+          <button id="sendBtn" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-[0.99] text-white text-sm font-semibold transition cursor-pointer shadow-lg shadow-blue-900/30">
+            Send Prompt
+          </button>
+          <button id="clearFilesBtn" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium transition cursor-pointer">
+            Clear Files
+          </button>
+        </div>
+        <button id="copyBtn" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium transition cursor-pointer">
+          Copy Reply
+        </button>
+      </div>
+    </section>
+
+    <!-- Response Output -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl shadow-black/20 flex flex-col gap-2">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">AI Response</h2>
+        <span id="metaInfo" class="text-xs text-slate-500"></span>
+      </div>
+      <div id="output" class="bg-slate-950 border border-slate-800 rounded-xl p-4 min-h-[140px] text-sm text-slate-200 leading-relaxed whitespace-pre-wrap break-words">Response will appear here...</div>
+    </section>
+
+  </div>
+
+  <!-- Module Script for WebLLM + File Handling + API Calls -->
+  <script type="module">
+    // Lazy-load WebLLM only when the user clicks "Load Local AI"
+    // so sandboxed preview iframes don't throw URL parsing errors on startup.
+    let webllm = null;
+
+    // DOM References
+    const webgpuBadge = document.getElementById("webgpuBadge");
+    const toast = document.getElementById("toast");
+    const modeSelect = document.getElementById("modeSelect");
+    const localControls = document.getElementById("localControls");
+    const apiControls = document.getElementById("apiControls");
+    const localModel = document.getElementById("localModel");
+    const loadLocalBtn = document.getElementById("loadLocalBtn");
+    const progressWrap = document.getElementById("progressWrap");
+    const progressBar = document.getElementById("progressBar");
+    const statusText = document.getElementById("statusText");
+    const localHint = document.getElementById("localHint");
+    const apiUrlInput = document.getElementById("apiUrl");
+    const apiModelInput = document.getElementById("apiModel");
+    const apiKeyInput = document.getElementById("apiKey");
+    const dropZone = document.getElementById("dropZone");
+    const fileInput = document.getElementById("fileInput");
+    const attachedContainer = document.getElementById("attachedContainer");
+    const promptInput = document.getElementById("promptInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const clearFilesBtn = document.getElementById("clearFilesBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const output = document.getElementById("output");
+    const metaInfo = document.getElementById("metaInfo");
+
+    let engine = null;
+    let attachedFiles = []; // { id, name, type: 'text' | 'image', data, size }
+
+    // Helper: Non-blocking toast message (never uses alert())
+    function showToast(message, type = "info") {
+      const styles = {
+        info: "bg-blue-950/90 border-blue-700 text-blue-200",
+        success: "bg-emerald-950/90 border-emerald-700 text-emerald-200",
+        error: "bg-rose-950/90 border-rose-700 text-rose-200"
+      };
+      toast.className = `rounded-xl border px-4 py-3 text-sm font-medium transition-all duration-200 ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      toast.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 4500);
+    }
+
+    // Check WebGPU Support on load (Chrome & Safari on iPadOS)
+    function checkWebGPU() {
+      if (navigator.gpu) {
+        webgpuBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span>WebGPU Ready`;
+      } else {
+        webgpuBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span>WebGPU Unavailable`;
+      }
+    }
+    checkWebGPU();
+
+    // Restore API settings from localStorage
+    apiKeyInput.value = localStorage.getItem("ipad_ai_key") || "";
+    apiKeyInput.addEventListener("input", () => {
+      localStorage.setItem("ipad_ai_key", apiKeyInput.value.trim());
+    });
+
+    // Mode switcher
+    modeSelect.addEventListener("change", () => {
+      const isLocal = modeSelect.value === "local";
+      localControls.classList.toggle("hidden", !isLocal);
+      apiControls.classList.toggle("hidden", isLocal);
+    });
+
+    // Cloud API Presets
+    document.querySelectorAll(".presetBtn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const preset = btn.dataset.preset;
+        if (preset === "openrouter") {
+          apiUrlInput.value = "https://openrouter.ai/api/v1/chat/completions";
+          apiModelInput.value = "google/gemma-4-31b-it:free";
+          showToast("Loaded OpenRouter free vision preset.");
+        } else if (preset === "groq") {
+          apiUrlInput.value = "https://api.groq.com/openai/v1/chat/completions";
+          apiModelInput.value = "openai/gpt-oss-20b";
+          showToast("Loaded Groq fast text preset.");
+        } else if (preset === "github") {
+          apiUrlInput.value = "https://models.inference.ai.azure.com/chat/completions";
+          apiModelInput.value = "gpt-4o-mini";
+          showToast("Loaded GitHub Models preset (use your GitHub PAT).");
+        }
+      });
+    });
+
+    // File Upload & Drag-Drop Handling
+    dropZone.addEventListener("click", () => fileInput.click());
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("border-blue-400", "bg-blue-900/30");
+    });
+    dropZone.addEventListener("dragleave", () => {
+      dropZone.classList.remove("border-blue-400", "bg-blue-900/30");
+    });
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("border-blue-400", "bg-blue-900/30");
+      processFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener("change", () => processFiles(fileInput.files));
+
+    async function processFiles(files) {
+      for (const file of files) {
+        const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random());
+        if (file.type.startsWith("image/")) {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(file);
+          });
+          attachedFiles.push({ id, name: file.name, type: "image", data: dataUrl, size: file.size });
+        } else {
+          const text = await file.text();
+          attachedFiles.push({ id, name: file.name, type: "text", data: text, size: file.size });
+        }
+      }
+      renderAttachments();
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    function renderAttachments() {
+      attachedContainer.innerHTML = "";
+      attachedFiles.forEach(file => {
+        const chip = document.createElement("div");
+        chip.className = "flex items-center gap-2 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 max-w-full";
+
+        if (file.type === "image") {
+          const img = document.createElement("img");
+          img.src = file.data;
+          img.alt = file.name;
+          img.className = "w-7 h-7 object-cover rounded-md border border-slate-700 shrink-0";
+          chip.appendChild(img);
+        } else {
+          const icon = document.createElement("span");
+          icon.textContent = "📄";
+          chip.appendChild(icon);
+        }
+
+        const label = document.createElement("span");
+        label.className = "truncate max-w-[160px]";
+        label.textContent = `${file.name} (${formatBytes(file.size)})`;
+        chip.appendChild(label);
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.textContent = "×";
+        removeBtn.className = "text-slate-400 hover:text-rose-400 font-bold pl-1 cursor-pointer";
+        removeBtn.addEventListener("click", () => {
+          attachedFiles = attachedFiles.filter(f => f.id !== file.id);
+          renderAttachments();
+        });
+        chip.appendChild(removeBtn);
+
+        attachedContainer.appendChild(chip);
+      });
+    }
+
+    clearFilesBtn.addEventListener("click", () => {
+      attachedFiles = [];
+      fileInput.value = "";
+      renderAttachments();
+      showToast("Cleared attached files.");
+    });
+
+    // Copy reply using execCommand fallback for iFrame compatibility
+    copyBtn.addEventListener("click", () => {
+      const text = output.textContent;
+      if (!text || text === "Response will appear here...") {
+        showToast("Nothing to copy yet.", "info");
+        return;
+      }
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        showToast("Reply copied to clipboard!", "success");
+      } catch (err) {
+        showToast("Could not copy automatically.", "error");
+      }
+      document.body.removeChild(textarea);
+    });
+
+    // Load Local WebLLM Model
+    loadLocalBtn.addEventListener("click", async () => {
+      if (!navigator.gpu) {
+        showToast("WebGPU is not available in this browser/context. Switch to Cloud API mode!", "error");
+        return;
+      }
+
+      const modelId = localModel.value;
+      loadLocalBtn.disabled = true;
+      loadLocalBtn.classList.add("opacity-60");
+      progressWrap.classList.remove("hidden");
+      localHint.classList.add("hidden");
+      progressBar.style.width = "5%";
+      statusText.textContent = `Starting download for ${modelId}...`;
+
+      try {
+        if (!webllm) {
+          statusText.textContent = "Loading WebLLM engine library...";
+          webllm = await import("https://esm.run/@mlc-ai/web-llm");
+        }
+        engine = await webllm.CreateMLCEngine(modelId, {
+          initProgressCallback: (report) => {
+            statusText.textContent = report.text || "Loading...";
+            if (typeof report.progress === "number") {
+              progressBar.style.width = `${Math.max(5, Math.round(report.progress * 100))}%`;
+            }
+          }
+        });
+        progressBar.style.width = "100%";
+        statusText.className = "text-xs text-emerald-300 leading-relaxed";
+        statusText.textContent = `Ready offline: ${modelId}`;
+        showToast("Local AI loaded and cached on your iPad!", "success");
+      } catch (err) {
+        statusText.className = "text-xs text-rose-300 leading-relaxed";
+        statusText.textContent = `Load failed: ${err.message}`;
+        showToast("Could not load local model. Try Cloud API mode.", "error");
+      } finally {
+        loadLocalBtn.disabled = false;
+        loadLocalBtn.classList.remove("opacity-60");
+      }
+    });
+
+    // Send Prompt Handler
+    sendBtn.addEventListener("click", async () => {
+      const prompt = promptInput.value.trim();
+      const textFiles = attachedFiles
+        .filter(f => f.type === "text")
+        .map(f => `\n\n--- FILE: ${f.name} ---\n${f.data}\n--- END FILE ---`)
+        .join("");
+      const images = attachedFiles.filter(f => f.type === "image");
+
+      if (!prompt && !textFiles && images.length === 0) {
+        showToast("Type a prompt or attach a file/image first.", "info");
+        return;
+      }
+
+      sendBtn.disabled = true;
+      sendBtn.classList.add("opacity-60");
+      const startTime = performance.now();
+
+      try {
+        if (modeSelect.value === "local") {
+          if (!engine) {
+            showToast("Tap 'Load Local AI' first to download the model.", "info");
+            return;
+          }
+          if (images.length > 0) {
+            showToast("Local WebLLM mode is text-only — images will be skipped. Use Cloud API for images.", "info");
+          }
+          output.textContent = "Thinking locally on your iPad...";
+          metaInfo.textContent = "Running on-device";
+
+          const reply = await engine.chat.completions.create({
+            messages: [{ role: "user", content: (prompt || "Analyze the attached files.") + textFiles }]
+          });
+          output.textContent = reply.choices?.[0]?.message?.content || "No response returned.";
+        } else {
+          const apiKey = apiKeyInput.value.trim();
+          const apiUrl = apiUrlInput.value.trim();
+          const model = apiModelInput.value.trim();
+
+          if (!apiKey) {
+            showToast("Paste your API key in the Cloud API section first.", "error");
+            return;
+          }
+
+          const content = [{ type: "text", text: (prompt || "Analyze the attached files and images.") + textFiles }];
+          for (const img of images) {
+            content.push({ type: "image_url", image_url: { url: img.data } });
+          }
+
+          output.textContent = "Sending to Cloud API...";
+          metaInfo.textContent = model;
+
+          const res = await fetch(apiUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${apiKey}`
+            },
+            body: JSON.stringify({ model, messages: [{ role: "user", content }] })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error?.message || `HTTP ${res.status}`);
+          }
+          output.textContent = data.choices?.[0]?.message?.content || JSON.stringify(data, null, 2);
+        }
+
+        const secs = ((performance.now() - startTime) / 1000).toFixed(1);
+        metaInfo.textContent += ` • ${secs}s`;
+      } catch (err) {
+        output.textContent = `Error: ${err.message}`;
+        showToast("Request failed — check details in the response box.", "error");
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.classList.remove("opacity-60");
+      }
+    });
+  </script>
+</body>
+</html>
